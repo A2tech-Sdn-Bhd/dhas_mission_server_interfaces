@@ -11,3 +11,6 @@ uint8 state
 int32 current_index
 int32 total_waypoints
 float32 distance_remaining_m
+float32 estimated_time_remaining_sec
+builtin_interfaces/Time estimated_completion_time
+bool eta_valid

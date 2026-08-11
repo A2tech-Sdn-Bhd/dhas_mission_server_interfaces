@@ -23,12 +23,16 @@ All declared dependencies are standard external ROS 2 packages rather than packa
 | Name | Dependency type | Declared/used at | Internal or external | Purpose |
 |---|---|---|---|---|
 | `ament_cmake` | `buildtool_depend` | `package.xml:10`; `CMakeLists.txt:8` | External | CMake build-system integration and package export |
-| `rosidl_default_generators` | `buildtool_depend` | `package.xml:11`; `CMakeLists.txt:9` | External | Generates language bindings and type-support code from `.msg`, `.srv`, and `.action` files |
-| `rosidl_default_runtime` | `exec_depend` | `package.xml:13` | External | Runtime support for generated ROS interfaces |
+| `rosidl_default_generators` | `buildtool_depend` | `package.xml`; `CMakeLists.txt` | External | Generates language bindings and type-support code from `.msg`, `.srv`, and `.action` files |
+| `rosidl_default_runtime` | `exec_depend` | `package.xml` | External | Runtime support for generated ROS interfaces |
+| `builtin_interfaces` | `depend` | `package.xml`; `CMakeLists.txt`; mission state/action definitions | External | Carries the absolute estimated completion time |
 | `ament_lint_common` | `test_depend` | `package.xml:17` | External | Common ROS 2 lint-test dependency set |
 | `ament_lint_auto` | CMake test dependency, reached through the lint dependency set | `CMakeLists.txt:21-23` | External | Discovers and registers lint tests when `BUILD_TESTING` is enabled |
 
-There are no `<depend>`, `<build_depend>`, or non-ROS system/SDK dependencies. The package is a member of the `rosidl_interface_packages` group (`package.xml:15`). Its interfaces use only ROS IDL primitive types plus its own `mission_server_interfaces/RouteInfo` type.
+There are no non-ROS system/SDK dependencies. The package is a member of the
+`rosidl_interface_packages` group. Its interfaces use ROS IDL primitives,
+`builtin_interfaces/Time`, and its own `mission_server_interfaces/RouteInfo`
+type.
 
 ## Installation & Build
 
@@ -61,9 +65,22 @@ There is no `launch/` directory and no launch file is installed by `CMakeLists.t
 
 ## Interfaces
 
-The package generates three messages, three services, and one action. No bounded strings or bounded arrays are used.
+The package generates four messages, three services, and one action. No bounded strings or bounded arrays are used.
 
 ### Messages
+
+#### `MissionEta.msg`
+
+Standalone live estimate published by `mission_server` on `/mission/eta`.
+
+| Field | Type | Description |
+|---|---|---|
+| `mission_state` | `uint8` | Current mission lifecycle state |
+| `route_name` | `string` | Active route name |
+| `distance_remaining_m` | `float32` | Remaining route distance in metres |
+| `estimated_time_remaining_sec` | `float32` | Estimated remaining drive time |
+| `estimated_completion_time` | `builtin_interfaces/Time` | Unix wall-clock arrival timestamp; zero when invalid |
+| `eta_valid` | `bool` | Whether the completion timestamp is meaningful |
 
 #### `MissionState.msg`
 
@@ -90,6 +107,13 @@ State constants (`msg/MissionState.msg:3-16`):
 | `current_index` | `int32` | Current waypoint index; indexing origin and sentinel values are **[UNCLEAR — verify]** |
 | `total_waypoints` | `int32` | Total number of waypoints |
 | `distance_remaining_m` | `float32` | Remaining route distance in metres |
+| `estimated_time_remaining_sec` | `float32` | Live estimated drive time remaining in seconds |
+| `estimated_completion_time` | `builtin_interfaces/Time` | Estimated Unix wall-clock arrival time; zero when invalid |
+| `eta_valid` | `bool` | Whether the completion timestamp is currently meaningful |
+
+The completion timestamp is invalid while a mission is paused or blocked,
+because the duration of the delay cannot be predicted. Consumers may still
+show `estimated_time_remaining_sec` as the remaining drive time.
 
 For `STATE_BLOCKED`, the comments say recovery occurs when external `plan_safe` returns, and that `mission.obstacle_wait_timeout_sec` controls eventual abort (`msg/MissionState.msg:11-15`). Neither item is defined by this interface package.
 
@@ -184,6 +208,9 @@ Feedback:
 | `current_index` | `int32` | Current waypoint index; indexing origin and sentinel values are **[UNCLEAR — verify]** |
 | `total_waypoints` | `int32` | Total number of waypoints |
 | `distance_remaining_m` | `float32` | Remaining route distance in metres |
+| `estimated_time_remaining_sec` | `float32` | Live estimated drive time remaining in seconds |
+| `estimated_completion_time` | `builtin_interfaces/Time` | Estimated Unix wall-clock arrival time; zero when invalid |
+| `eta_valid` | `bool` | Whether the completion timestamp is currently meaningful |
 
 ## Configuration
 

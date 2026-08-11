@@ -6,16 +6,19 @@ if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
 endif()
 
 find_package(ament_cmake REQUIRED)
+find_package(builtin_interfaces REQUIRED)
 find_package(rosidl_default_generators REQUIRED)
 
 rosidl_generate_interfaces(${PROJECT_NAME}
   "msg/MissionState.msg"
+  "msg/MissionEta.msg"
   "msg/MissionProgress.msg"
   "msg/RouteInfo.msg"
   "srv/LoadRoute.srv"
   "srv/ListRoutes.srv"
   "srv/ReturnHome.srv"
   "action/RunMission.action"
+  DEPENDENCIES builtin_interfaces
 )
 
 if(BUILD_TESTING)

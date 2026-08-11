@@ -21,3 +21,9 @@ string status_message
 int32 current_index
 int32 total_waypoints
 float32 distance_remaining_m
+# Live drive-time estimate. ``estimated_completion_time`` is wall-clock time
+# and is only meaningful when ``eta_valid`` is true. It is invalidated while
+# PAUSED/BLOCKED because the duration of those delays is unknown.
+float32 estimated_time_remaining_sec
+builtin_interfaces/Time estimated_completion_time
+bool eta_valid
