@@ -11,7 +11,6 @@ find_package(rosidl_default_generators REQUIRED)
 
 rosidl_generate_interfaces(${PROJECT_NAME}
   "msg/MissionState.msg"
-  "msg/MissionEta.msg"
   "msg/MissionProgress.msg"
   "msg/RouteInfo.msg"
   "srv/LoadRoute.srv"
