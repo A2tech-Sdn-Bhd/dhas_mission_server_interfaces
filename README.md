@@ -14,7 +14,7 @@
 
 ## Overview
 
-`mission_server_interfaces` is the ROS 2 interface-contract package for mission and route lifecycle control built on top of `hybrid_smooth_path_follower`. It defines the messages used to report mission state and progress, services used to enumerate and load routes and request a return home, and the action used to run a named route. It contains no runtime node implementation; the comments identify `mission_server` and `visual_debug_node` as external producers or consumers. The package version is `0.1.0` and its build type is `ament_cmake` (`package.xml:4-8`, `package.xml:19-21`). The intended ROS distribution is not declared in the package files **[UNCLEAR — verify]**.
+`mission_server_interfaces` is the ROS 2 interface-contract package for mission and route lifecycle control built on top of `hybrid_smooth_path_follower`. It defines the messages used to report mission state and progress, services used to enumerate and load routes and request a return home, and the actions used to run a named route and to return to the dock after an aborted mission. It contains no runtime node implementation. The consumers are `mission_server` and `route_follower_node` (package `hybrid_smooth_path_follower`); some interface comments still use that node's old name, `visual_debug_node`. The package version is `0.1.0` and its build type is `ament_cmake` (`package.xml:4-8`, `package.xml:19-21`). The intended ROS distribution is not declared in the package files **[UNCLEAR — verify]**.
 
 ### Dependencies
 
@@ -26,8 +26,8 @@ All declared dependencies are standard external ROS 2 packages rather than packa
 | `rosidl_default_generators` | `buildtool_depend` | `package.xml`; `CMakeLists.txt` | External | Generates language bindings and type-support code from `.msg`, `.srv`, and `.action` files |
 | `rosidl_default_runtime` | `exec_depend` | `package.xml` | External | Runtime support for generated ROS interfaces |
 | `builtin_interfaces` | `depend` | `package.xml`; `CMakeLists.txt`; mission state/action definitions | External | Carries the absolute estimated completion time |
-| `ament_lint_common` | `test_depend` | `package.xml:17` | External | Common ROS 2 lint-test dependency set |
-| `ament_lint_auto` | CMake test dependency, reached through the lint dependency set | `CMakeLists.txt:21-23` | External | Discovers and registers lint tests when `BUILD_TESTING` is enabled |
+| `ament_lint_common` | `test_depend` | `package.xml:19` | External | Common ROS 2 lint-test dependency set |
+| `ament_lint_auto` | CMake test dependency, reached through the lint dependency set | `CMakeLists.txt:24-27` | External | Discovers and registers lint tests when `BUILD_TESTING` is enabled |
 
 There are no non-ROS system/SDK dependencies. The package is a member of the
 `rosidl_interface_packages` group. Its interfaces use ROS IDL primitives,
@@ -47,7 +47,7 @@ source install/setup.bash
 
 No package-specific `colcon` flags are required or encoded in the repository. Replace `<distro>` with the intended ROS distribution; that distribution is **[UNCLEAR — verify]**.
 
-`rosidl_generate_interfaces()` generates code for all eight definitions listed in `CMakeLists.txt:11-20`. The exact generated language bindings and middleware type-support libraries depend on the generator/type-support packages available in the selected ROS installation. `ament_package()` publishes the package metadata (`CMakeLists.txt:26`). There are no handwritten executables, libraries, custom CMake targets, or explicit `install()`/`ament_export_*()` calls; installation of the generated interfaces is handled by the ROSIDL and ament machinery.
+`rosidl_generate_interfaces()` generates code for all eight definitions listed in `CMakeLists.txt:12-22`. The exact generated language bindings and middleware type-support libraries depend on the generator/type-support packages available in the selected ROS installation. `ament_package()` publishes the package metadata (`CMakeLists.txt:29`). There are no handwritten executables, libraries, custom CMake targets, or explicit `install()`/`ament_export_*()` calls; installation of the generated interfaces is handled by the ROSIDL and ament machinery.
 
 For GNU C++ or Clang builds, the package adds `-Wall -Wextra -Wpedantic` globally (`CMakeLists.txt:4-6`). This primarily affects any generated or CMake-compiled targets because the package has no handwritten C++.
 
@@ -57,7 +57,7 @@ No runtime dependencies omitted from `package.xml` were found. The external impl
 
 This package defines no nodes or executables. Consequently, it creates no publishers, subscriptions, service/action endpoints, parameters, callback groups, executors, lifecycle nodes, or composable components. Runtime endpoint names are chosen by packages that consume these generated interfaces.
 
-The `/mission/state` topic is mentioned as a public, latched endpoint in `msg/MissionState.msg:1`, but no node in this package creates it or establishes its QoS. Likewise, `mission_server` and `visual_debug_node` are referenced only in comments. Because there are fewer than two internal nodes, an internal node/topic Mermaid graph is not applicable.
+The `/mission/state` topic is mentioned as a public, latched endpoint in `msg/MissionState.msg:1`, but no node in this package creates it or establishes its QoS. `mission_server` publishes it with transient-local, reliable, depth-1 QoS. Because there are fewer than two internal nodes, an internal node/topic Mermaid graph is not applicable.
 
 ## Launch Files
 
@@ -65,22 +65,11 @@ There is no `launch/` directory and no launch file is installed by `CMakeLists.t
 
 ## Interfaces
 
-The package generates four messages, three services, and one action. No bounded strings or bounded arrays are used.
+The package generates three messages, three services, and two actions. No bounded strings or bounded arrays are used.
+
+There is no `MissionEta` message: it was removed in `6ff0944`. `mission_server` publishes `/mission/eta` as a plain `std_msgs/msg/Float32` (seconds remaining), and the full estimate travels in the ETA fields of `MissionState` and of the action feedback.
 
 ### Messages
-
-#### `MissionEta.msg`
-
-Standalone live estimate published by `mission_server` on `/mission/eta`.
-
-| Field | Type | Description |
-|---|---|---|
-| `mission_state` | `uint8` | Current mission lifecycle state |
-| `route_name` | `string` | Active route name |
-| `distance_remaining_m` | `float32` | Remaining route distance in metres |
-| `estimated_time_remaining_sec` | `float32` | Estimated remaining drive time |
-| `estimated_completion_time` | `builtin_interfaces/Time` | Unix wall-clock arrival timestamp; zero when invalid |
-| `eta_valid` | `bool` | Whether the completion timestamp is meaningful |
 
 #### `MissionState.msg`
 
@@ -97,7 +86,7 @@ State constants (`msg/MissionState.msg:3-16`):
 | `STATE_RETURNING_HOME` | `4` | Return-home traversal is active |
 | `STATE_COMPLETED` | `5` | Mission completed |
 | `STATE_ABORTED` | `6` | Mission aborted |
-| `STATE_BLOCKED` | `7` | Planner vetoed the path; the controller remains armed and braked pending recovery, with an external timeout intended to abort a persistent block |
+| `STATE_BLOCKED` | `7` | Planner vetoed the path; the controller remains armed and braked pending recovery. On a persistent block `mission_server` first starts a reverse return home, and aborts only if that is blocked too |
 
 | Field | Type | Description |
 |---|---|---|
@@ -115,11 +104,11 @@ The completion timestamp is invalid while a mission is paused or blocked,
 because the duration of the delay cannot be predicted. Consumers may still
 show `estimated_time_remaining_sec` as the remaining drive time.
 
-For `STATE_BLOCKED`, the comments say recovery occurs when external `plan_safe` returns, and that `mission.obstacle_wait_timeout_sec` controls eventual abort (`msg/MissionState.msg:11-15`). Neither item is defined by this interface package.
+For `STATE_BLOCKED`, the comments say recovery occurs when external `plan_safe` returns, and that `mission.obstacle_wait_timeout_sec` controls eventual abort (`msg/MissionState.msg:11-15`). The comment is out of date: at the timeout `mission_server` starts a reverse return home, and only a second timeout aborts. Neither item is defined by this interface package.
 
 #### `MissionProgress.msg`
 
-Structured follower progress intended to be produced by `visual_debug_node` and consumed by `mission_server` (`msg/MissionProgress.msg:1-2`).
+Structured follower progress, published by `route_follower_node` on `/route_follower/mission_progress` and consumed by `mission_server` (`msg/MissionProgress.msg:1-2`; the comment calls the publisher `visual_debug_node`, its old name).
 
 | Field | Type | Description |
 |---|---|---|
@@ -149,7 +138,7 @@ The duration is intended to come verbatim from the route YAML's `estimated_durat
 
 #### `LoadRoute.srv`
 
-Internal request for `visual_debug_node` to swap its waypoint list to a specified file (`srv/LoadRoute.srv:1-2`). The service endpoint name is not defined here.
+Internal request for `route_follower_node` (called `visual_debug_node` in the comment) to swap its waypoint list to a specified file (`srv/LoadRoute.srv:1-2`). It is served at `/route_follower/load_route`.
 
 | Direction | Field | Type | Description |
 |---|---|---|---|
@@ -177,7 +166,7 @@ Requests travel to the home location, described as the first/last waypoint of th
 | Request | _(empty)_ | — | No request data |
 | Response | `success` | `bool` | Whether the request succeeded |
 | Response | `message` | `string` | Human-readable result detail |
-| Response | `chosen_direction` | `string` | Selected travel direction; allowed values are **[UNCLEAR — verify]** |
+| Response | `chosen_direction` | `string` | Selected travel direction; `mission_server` returns `forward` or `reverse` (empty on rejection) |
 | Response | `distance_m` | `float32` | Return path distance in metres; failure value is **[UNCLEAR — verify]** |
 
 ### Actions
@@ -198,13 +187,13 @@ Result:
 |---|---|---|
 | `success` | `bool` | Whether the mission succeeded |
 | `message` | `string` | Human-readable terminal detail |
-| `final_state` | `uint8` | Terminal state; whether this must use `MissionState` constants is **[UNCLEAR — verify]** |
+| `final_state` | `uint8` | Terminal state; `mission_server` uses `MissionState` constants |
 
 Feedback:
 
 | Field | Type | Description |
 |---|---|---|
-| `state` | `uint8` | Current mission state; whether this must use `MissionState` constants is **[UNCLEAR — verify]** |
+| `state` | `uint8` | Current mission state; `mission_server` uses `MissionState` constants |
 | `current_index` | `int32` | Current waypoint index; indexing origin and sentinel values are **[UNCLEAR — verify]** |
 | `total_waypoints` | `int32` | Total number of waypoints |
 | `distance_remaining_m` | `float32` | Remaining route distance in metres |
@@ -240,7 +229,7 @@ There is no `config/` directory or YAML file in this package, and the build does
 
 | Referenced setting/data | Meaning | Defined/loaded here? |
 |---|---|---|
-| `mission.obstacle_wait_timeout_sec` | Maximum persistent planner-block duration before abort | No; referenced by `msg/MissionState.msg:15` |
+| `mission.obstacle_wait_timeout_sec` | Planner-block duration before `mission_server` starts a reverse return home (600 s) | No; referenced by `msg/MissionState.msg:15` |
 | `routes.nominal_speed_mps` | Nominal speed used in fallback duration calculation | No; referenced by `msg/RouteInfo.msg:11` |
 | Route YAML `estimated_duration_min` | Optional explicit drive-time estimate | No; referenced by `msg/RouteInfo.msg:9-10` |
 | Route YAML waypoint/schema data | Route definition loaded through `LoadRoute` | No; schema and files are outside this package |
@@ -249,7 +238,7 @@ The owning nodes, parameter declarations/defaults, route YAML schema, and launch
 
 ## Testing
 
-When `BUILD_TESTING` is enabled, CMake loads `ament_lint_auto` and calls `ament_lint_auto_find_test_dependencies()` (`CMakeLists.txt:21-24`). The declared lint bundle is `ament_lint_common` (`package.xml:17`); individual lint checks are not enumerated in this repository and depend on the installed ROS distribution. In a local ROS 2 Humble run, the bundle registered `copyright`, `lint_cmake`, and `xmllint`.
+When `BUILD_TESTING` is enabled, CMake loads `ament_lint_auto` and calls `ament_lint_auto_find_test_dependencies()` (`CMakeLists.txt:24-27`). The declared lint bundle is `ament_lint_common` (`package.xml:19`); individual lint checks are not enumerated in this repository and depend on the installed ROS distribution. In a local ROS 2 Humble run, the bundle registered `copyright`, `lint_cmake`, and `xmllint`.
 
 Run the package tests from the workspace root:
 
@@ -279,10 +268,12 @@ Validation performed while preparing this README:
 - `msg/MissionState.msg:1` calls `/mission/state` “latched,” but a message definition cannot enforce topic QoS. ROS 2 consumers must explicitly select compatible durability (normally transient-local for latch-like behavior), reliability, history, and depth. The actual publisher/subscriber QoS is absent, so compatibility is **[UNCLEAR — verify]**.
 - `msg/MissionState.msg:11-15` refers to `plan_safe` and `mission.obstacle_wait_timeout_sec`, but their types, source, defaults, and implementation are outside this package.
 - `msg/RouteInfo.msg:9-11` documents route-YAML fields and `routes.nominal_speed_mps`, but no schema, example, parameter declaration, loader, or numeric edge-case policy is included.
-- `srv/ReturnHome.srv:1-2` defines “home” as the first/last active-route waypoint and chooses forward or reverse, but tie-breaking and the vocabulary of `chosen_direction` are unspecified.
-- The unsigned action `state`/`final_state` fields do not formally reference `MissionState` constants; consumers must coordinate the numeric contract externally **[UNCLEAR — verify]**.
+- `srv/ReturnHome.srv:1-2` defines “home” as the first/last active-route waypoint and chooses forward or reverse, but tie-breaking and the vocabulary of `chosen_direction` are unspecified here. `mission_server` returns `forward` or `reverse`.
+- The unsigned action `state`/`final_state` fields do not formally reference `MissionState` constants. In practice `mission_server` fills them with `MissionState` values.
+- `msg/MissionState.msg:14-15` says a persistent block aborts; `mission_server` actually starts a reverse return home first. `msg/MissionProgress.msg:1` and `srv/LoadRoute.srv:1` name `visual_debug_node`, the old name of `route_follower_node`.
+- `CMakeLists.txt.bak` and `package.xml.bak` sit in the source tree; they are git-ignored and unused.
 - The intended ROS 2 distribution is not declared. Generated API details and the exact lint set can therefore vary **[UNCLEAR — verify]**.
-- Endpoint names (apart from the commented `/mission/state`), namespaces, remappings, rates, QoS profiles, node parameters, executor/threading models, lifecycle behavior, and component support cannot be fully documented because the consuming `mission_server`, `visual_debug_node`, follower, and planner source/launch/config files are not part of this package.
+- Endpoint names, QoS profiles and behaviour are owned by the consuming packages: see the `mission_server` README and `INTEGRATION.md` (`/mission/run`, `/mission/return_to_dock`, `/mission/state`, `/mission/eta`, `/mission/*` services) and the `hybrid_smooth_path_follower` README (`/route_follower/load_route`, `/route_follower/mission_progress`).
 - Generated ROSIDL source is a build artifact and is not committed. Generation was verified under Humble, but output and compatibility for the package's unspecified target distribution remain **[UNCLEAR — verify]**.
 
 ## Glossary
@@ -295,7 +286,7 @@ Validation performed while preparing this README:
 | Home | First or last waypoint of the active route, according to `ReturnHome.srv` |
 | Follower | External path-following implementation; comments name `hybrid_smooth_path_follower` |
 | `mission_server` | External node/system expected to manage route lifecycle and consume follower progress |
-| `visual_debug_node` | External node named by comments as the progress producer and waypoint-list loader |
+| `visual_debug_node` | Old name, still used in some comments, of `route_follower_node`: the progress producer and waypoint-list loader |
 | `plan_safe` | External planner-safety indication whose recovery clears `STATE_BLOCKED`; exact interface is not defined here |
 | Latched | ROS 1 terminology for retaining the latest sample for late subscribers; the analogous ROS 2 behavior requires compatible transient-local QoS |
 | ROSIDL | ROS Interface Definition Language tooling that generates code and type support from message, service, and action definitions |
