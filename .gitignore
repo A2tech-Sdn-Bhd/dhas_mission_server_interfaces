@@ -1,0 +1,34 @@
+# Python build artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+*.egg
+.eggs/
+
+# colcon / ament build trees (in case anyone builds in-tree)
+build/
+install/
+log/
+
+# pytest / coverage
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Editor / IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+
+# Reversed-route temp files (RTH planner writes here when reverse is shorter).
+/tmp/mission_server_*.yaml
+
+# Local-only route copies the user doesn't want versioned.
+*.local.yaml
+
+
+# Backup files
+*.bak

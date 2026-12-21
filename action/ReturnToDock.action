@@ -1,0 +1,21 @@
+# Goal — drive home along a route after an aborted mission, then dock.
+# Empty route_name = use the mission saved in return_home.state_file.
+string route_name
+# The operator has cleared the recorded obstacles: plan as if none were saved.
+bool ignore_obstacles
+---
+# Result — terminal state of the return.
+bool success
+string message
+uint8 final_state
+# 'forward' | 'reverse' | 'dock_only' (empty if the goal never got that far)
+string chosen_direction
+---
+# Feedback — same fields as RunMission.
+uint8 state
+int32 current_index
+int32 total_waypoints
+float32 distance_remaining_m
+float32 estimated_time_remaining_sec
+builtin_interfaces/Time estimated_completion_time
+bool eta_valid

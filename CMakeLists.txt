@@ -17,6 +17,7 @@ rosidl_generate_interfaces(${PROJECT_NAME}
   "srv/ListRoutes.srv"
   "srv/ReturnHome.srv"
   "action/RunMission.action"
+  "action/ReturnToDock.action"
   DEPENDENCIES builtin_interfaces
 )
 

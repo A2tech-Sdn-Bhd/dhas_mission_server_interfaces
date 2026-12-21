@@ -47,7 +47,7 @@ source install/setup.bash
 
 No package-specific `colcon` flags are required or encoded in the repository. Replace `<distro>` with the intended ROS distribution; that distribution is **[UNCLEAR — verify]**.
 
-`rosidl_generate_interfaces()` generates code for all seven definitions listed in `CMakeLists.txt:11-19`. The exact generated language bindings and middleware type-support libraries depend on the generator/type-support packages available in the selected ROS installation. `ament_package()` publishes the package metadata (`CMakeLists.txt:26`). There are no handwritten executables, libraries, custom CMake targets, or explicit `install()`/`ament_export_*()` calls; installation of the generated interfaces is handled by the ROSIDL and ament machinery.
+`rosidl_generate_interfaces()` generates code for all eight definitions listed in `CMakeLists.txt:11-20`. The exact generated language bindings and middleware type-support libraries depend on the generator/type-support packages available in the selected ROS installation. `ament_package()` publishes the package metadata (`CMakeLists.txt:26`). There are no handwritten executables, libraries, custom CMake targets, or explicit `install()`/`ament_export_*()` calls; installation of the generated interfaces is handled by the ROSIDL and ament machinery.
 
 For GNU C++ or Clang builds, the package adds `-Wall -Wextra -Wpedantic` globally (`CMakeLists.txt:4-6`). This primarily affects any generated or CMake-compiled targets because the package has no handwritten C++.
 
@@ -211,6 +211,28 @@ Feedback:
 | `estimated_time_remaining_sec` | `float32` | Live estimated drive time remaining in seconds |
 | `estimated_completion_time` | `builtin_interfaces/Time` | Estimated Unix wall-clock arrival time; zero when invalid |
 | `eta_valid` | `bool` | Whether the completion timestamp is currently meaningful |
+
+#### `ReturnToDock.action`
+
+Drives the robot home along a route after an aborted mission, joining the route at the nearest point, then docks (`action/ReturnToDock.action`). `mission_server` serves it at `/mission/return_to_dock`.
+
+Goal:
+
+| Field | Type | Description |
+|---|---|---|
+| `route_name` | `string` | Route to drive home along; empty uses the mission `mission_server` saved to disk |
+| `ignore_obstacles` | `bool` | Plan as if no blocked spots were recorded (the operator has cleared them) |
+
+Result:
+
+| Field | Type | Description |
+|---|---|---|
+| `success` | `bool` | Whether the robot got home and docked |
+| `message` | `string` | Human-readable terminal detail, including the rejection reason |
+| `final_state` | `uint8` | Terminal `MissionState` value |
+| `chosen_direction` | `string` | `forward`, `reverse` or `dock_only`; empty if planning did not finish |
+
+Feedback: the same fields as `RunMission`.
 
 ## Configuration
 
