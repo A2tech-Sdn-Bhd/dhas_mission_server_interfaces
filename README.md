@@ -180,6 +180,22 @@ Requests travel to the home location, described as the first/last waypoint of th
 | Response | `chosen_direction` | `string` | Selected travel direction; allowed values are **[UNCLEAR — verify]** |
 | Response | `distance_m` | `float32` | Return path distance in metres; failure value is **[UNCLEAR — verify]** |
 
+#### `PlanDetour.srv`
+
+Internal request of `mission_server` to `detour_node` of `x3cator-mesh-node-map`: a way around what blocks the robot now.
+
+| Direction | Field | Type | Description |
+|---|---|---|---|
+| Request | `route_name` | `string` | As the map page saved it, for the nodes picked there; any other name has none |
+| Request | `latitudes`, `longitudes` | `float64[]` | The waypoints the follower drives now |
+| Request | `current_index` | `int32` | The last of them the robot has passed |
+| Request | `home` | `bool` | `false`: join the route again behind the obstacle. `true`: only the end of the route matters |
+| Request | `first` | `bool` | First request of a mission: forget the obstacles of earlier requests |
+| Response | `success` | `bool` | Whether there is a way |
+| Response | `no_way` | `bool` | It was planned and there is none. `false` with `success=false`: it could not plan |
+| Response | `message` | `string` | Plain language, for `/mission/state` |
+| Response | `latitudes`, `longitudes` | `float64[]` | Waypoints from where the robot stands to the end of the route |
+
 ### Actions
 
 #### `RunMission.action`

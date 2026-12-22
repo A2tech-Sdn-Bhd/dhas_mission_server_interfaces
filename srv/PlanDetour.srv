@@ -1,0 +1,16 @@
+# Ask x3cator-mesh-node-map's detour_node for a way around what blocks the robot now.
+# Internal channel used by mission_server.
+
+string route_name       # as the map page saved it, for the nodes picked there. Any other name: no nodes
+float64[] latitudes     # the waypoints the follower drives now
+float64[] longitudes
+int32 current_index     # the last of them the robot has passed
+bool home               # false: join the route again behind the obstacle, passing the nodes still to visit
+                        # true: only the end of the route matters
+bool first              # first request of a mission: forget the obstacles of earlier requests
+---
+bool success
+bool no_way             # it was planned, and there is no way. False with success=false: it could not plan
+string message          # plain language, for /mission/state
+float64[] latitudes     # waypoints from where the robot stands to the end of the route
+float64[] longitudes
